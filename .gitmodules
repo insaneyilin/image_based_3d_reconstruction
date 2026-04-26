@@ -1,0 +1,20 @@
+[submodule "codes/third_party/eigen"]
+	path = codes/third_party/eigen
+	url = https://gitlab.com/libeigen/eigen.git
+	shallow = true
+[submodule "codes/third_party/stb"]
+	path = codes/third_party/stb
+	url = https://github.com/nothings/stb.git
+	shallow = true
+[submodule "codes/third_party/googletest"]
+	path = codes/third_party/googletest
+	url = https://github.com/google/googletest.git
+	shallow = true
+[submodule "codes/third_party/json"]
+	path = codes/third_party/json
+	url = https://github.com/nlohmann/json.git
+	shallow = true
+[submodule "codes/third_party/SfM_quality_evaluation"]
+	path = codes/third_party/SfM_quality_evaluation
+	url = https://github.com/openMVG/SfM_quality_evaluation.git
+	shallow = true

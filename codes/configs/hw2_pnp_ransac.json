@@ -1,0 +1,9 @@
+{
+  "pnp_ransac_max_iterations": 200,
+  "pnp_reprojection_inlier_threshold_px": 3.5,
+  "pnp_refine_gauss_newton_iterations": 8,
+  "bundle_adjustment_max_iterations": 12,
+  "min_cam1_points_in_frame": 16,
+  "pixel_noise_std": 0.25,
+  "random_seed": 7
+}

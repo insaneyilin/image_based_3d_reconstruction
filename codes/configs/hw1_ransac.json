@@ -1,0 +1,5 @@
+{
+  "ransac_max_iterations": 2000,
+  "ransac_sampson_threshold": 0.001,
+  "random_seed": 42
+}

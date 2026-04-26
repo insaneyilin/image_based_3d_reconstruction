@@ -1,0 +1,18 @@
+---
+description: Global context and constraints for this reconstruction project
+alwaysApply: true
+---
+
+# Project Context Rule
+
+- Treat this repository as a from-scratch implementation of an image-based 3D reconstruction system.
+- Place C++ libraries, apps, CMake, configs, dataset notes, and C++ tests under `codes/` (configure from `codes/`).
+- **At the start of each task or coding session, read `docs/PROGRESS.md`** for current implementation status, test coverage, and known limitations; then use `docs/system_design_and_homework_roadmap.md` as the primary planning and architecture reference.
+- Keep work aligned to the staged pipeline: features -> matching -> geometry -> SfM -> MVS -> surface -> texturing -> visualization.
+- Enforce the user requirement: all code comments, logs, and print messages must be in English.
+- Prefer modular boundaries and explicit interfaces over quick cross-module shortcuts.
+- For each substantial change, include at least one validation step (test, smoke run, or metric check).
+- If task scope maps to homework milestones, mention the HW mapping in progress explanations.
+- For submodule layout, CMake root under `codes/`, and macOS gtest include
+  pitfalls, follow `toolchain-dependencies.mdc` and `AGENTS.md` (Engineering
+  lessons section).

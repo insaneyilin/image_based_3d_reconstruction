@@ -1,0 +1,39 @@
+# macOS / editor
+.DS_Store
+.vscode/
+
+# Cursor / local cache
+.cursor/cache/
+.cache/
+
+# CMake and build outputs
+**/build/
+**/build_*/
+codes/build_opencv/
+cmake-build-*/
+CMakeCache.txt
+CMakeFiles/
+CTestTestfile.cmake
+cmake_install.cmake
+Makefile
+compile_commands.json
+Testing/
+
+# Native binaries and static libs from local builds
+*.a
+*.o
+*.obj
+*.so
+*.dylib
+*.dll
+*.exe
+*.out
+
+# Generated demo artifacts
+codes/*_two_view.png
+codes/match_*.png
+codes/build/out/
+codes/**/dense/
+
+# Keep reference repo out of main repo tracking
+ImageBasedModellingEdu/

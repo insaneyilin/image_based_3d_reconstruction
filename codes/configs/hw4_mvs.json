@@ -1,0 +1,20 @@
+{
+  "max_neighbors": 4,
+  "patch_radius": 2,
+  "pixel_step": 3,
+  "depth_samples": 48,
+  "min_depth": -1.0,
+  "max_depth": -1.0,
+  "auto_min_depth_floor": 0.2,
+  "auto_max_depth_ceiling": 200.0,
+  "auto_min_disparity_px": 1.5,
+  "auto_max_disparity_px": -1.0,
+  "min_ncc_score": 0.2,
+  "min_consistent_sources": 1,
+  "fusion_min_confidence": 0.25,
+  "fusion_pixel_step": 2,
+  "fusion_max_reprojection_error_px": 2.5,
+  "fusion_max_depth_error_abs": 0.1,
+  "fusion_max_depth_error_ratio": 0.03,
+  "fusion_min_consistent_views": 1
+}

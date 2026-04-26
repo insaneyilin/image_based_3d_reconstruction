@@ -1,0 +1,16 @@
+---
+description: C++ implementation conventions for reconstruction modules
+globs: **/*.{cc,cpp,h,hpp}
+alwaysApply: false
+---
+
+# C++ Rule
+
+- Keep modules cohesive: `math`, `io`, `features`, `matching`, `geometry`, `sfm`, `mvs`, `surface`, `texturing`, `visualization`.
+- Do not place heavy algorithm logic in CLI entry files; keep CLI as orchestration only.
+- Use clear data contracts for stage input/output types and avoid hidden global state.
+- Keep numeric code explicit: document coordinate frames and matrix conventions where needed.
+- Add concise English comments only for non-obvious math or pipeline decisions.
+- Make logs actionable and in English, including key counters and errors.
+- Prefer deterministic behavior in tests and sampling (fixed seeds when randomness is involved).
+- For geometry/SfM changes, add or update tests for reprojection or residual consistency when feasible.

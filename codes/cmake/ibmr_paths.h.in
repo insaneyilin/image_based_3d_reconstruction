@@ -1,0 +1,4 @@
+#pragma once
+
+// Absolute path to the codes/ directory (configured by CMake).
+#define IBMR_CODES_DIR "@IBMR_CODES_DIR@"

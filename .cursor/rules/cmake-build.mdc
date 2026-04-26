@@ -1,0 +1,19 @@
+---
+description: CMake organization and target hygiene
+globs: **/CMakeLists.txt
+alwaysApply: false
+---
+
+# CMake Rule
+
+- Keep module libraries granular and reusable; link dependencies explicitly.
+- Add new targets in the nearest module/application CMake file, not only at the root.
+- Prefer `target_include_directories`, `target_compile_features`, and `target_link_libraries` over global flags.
+- Keep build types predictable (`Debug`, `RelWithDebInfo`, `Release`) and avoid ad-hoc compile options.
+- When adding third-party dependencies, document why they are needed and where they are used.
+- Prefer **git submodules** under `codes/third_party/` over `FetchContent` for vendored libraries.
+- Ensure tests/examples are optional or scoped so they do not break default builds unexpectedly.
+- On **Apple Clang**, `SYSTEM INTERFACE` include dirs from imported targets can
+  lose to `/usr/local/include` for `<>` headers; if tests link bundled gtest
+  but pick system headers, use an explicit **non-SYSTEM** include and/or link
+  the built **`libgtest*.a`** paths (see `codes/tests/CMakeLists.txt`).

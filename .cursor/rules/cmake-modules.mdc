@@ -1,0 +1,12 @@
+---
+description: CMake module file conventions
+globs: **/*.cmake
+alwaysApply: false
+---
+
+# CMake Module Rule
+
+- Keep helper macros/functions small and single-purpose.
+- Avoid hidden side effects; document required inputs/outputs in comments.
+- Keep cache variables and options namespaced to avoid collisions.
+- Use English comments and messages for diagnostics and errors.

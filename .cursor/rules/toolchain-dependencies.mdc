@@ -1,0 +1,23 @@
+---
+description: Submodules, CMake roots, and macOS third-party include pitfalls
+alwaysApply: true
+---
+
+# Toolchain and third-party dependencies
+
+- Third-party sources live as **git submodules** under `codes/third_party/`; do
+  not add `FetchContent` for vendored trees. Document new submodules in
+  `codes/third_party/README.md`.
+- The **CMake project root** for all build targets is `codes/`; configure with
+  `cmake -S codes -B codes/build` (or `cd codes && cmake -S . -B build`).
+- For demos that read files under `codes/configs/`, prefer **configure-time
+  absolute paths** (`configure_file` / `IBMR_CODES_DIR`) instead of assuming CWD.
+- **macOS + GoogleTest:** if `/usr/local/include/gtest` exists, `<gtest/...>`
+  may resolve there **before** submodule `-isystem` paths while still linking
+  the submodule `libgtest.a` → link errors with mismatched
+  `MakeAndRegisterTestInfo` symbols. Mitigation: **non-SYSTEM `-I`** to the
+  submodule include tree + link **`${CMAKE_BINARY_DIR}/lib/libgtest.a`** and
+  **`libgtest_main.a`** + `Threads::Threads` (see `codes/tests/CMakeLists.txt`).
+- When link errors look like **API / mangling mismatch**, verify **which header
+  was included** (`c++ … -H -E`) and **which symbols the `.o` expects vs the
+  `.a` provides** (`nm`).

@@ -2,8 +2,6 @@
 
 ## Project Mission
 - Build a new end-to-end image-based 3D reconstruction system from scratch.
-- Use `ImageBasedModellingEdu` only as a reference for workflow and evaluation ideas.
-- Do not copy or directly port implementation code from the reference project.
 
 ## Background Snapshot
 - Course scope: feature extraction/matching -> epipolar geometry -> incremental SfM -> MVS -> surface reconstruction -> texturing.
@@ -24,12 +22,12 @@
 - Add tests for geometry and pipeline critical paths whenever changes are substantial.
 
 ## Recommended Work Pattern
-1. **Read [`docs/PROGRESS.md`](docs/PROGRESS.md)** to see what is already implemented, known limitations, and the current test matrix—**do this at the start of every development session** before changing code.
+1. **Read [`docs/system_design_and_homework_roadmap.md`](docs/system_design_and_homework_roadmap.md)** to see what is already implemented, known limitations, and the current test matrix—**do this at the start of every development session** before changing code.
 2. Confirm which homework/stage the task belongs to.
 3. Read related sections in `docs/system_design_and_homework_roadmap.md`.
 4. Implement minimal viable version first, then add robustness checks.
 5. Record key metrics (inlier ratio, reprojection error, runtime).
-6. **Update `docs/PROGRESS.md`** when milestones, modules, tests, or known limitations change; keep it the single in-repo status source.
+6. **Update `docs/system_design_and_homework_roadmap.md`** when milestones, modules, tests, or known limitations change; keep it the single in-repo status source.
 7. Update other docs if interfaces, assumptions, or acceptance criteria changed.
 
 ## Stage Ownership Map
@@ -117,11 +115,11 @@ compatibility.
   (same conventions, cheirality, noise model); fix data and metrics **before**
   rewriting core solvers.
 - **Progress discipline:** record what landed and what is still fragile in
-  `docs/PROGRESS.md` so the next session does not repeat the same confusion.
+  `docs/system_design_and_homework_roadmap.md` so the next session does not repeat the same confusion.
 
 ## Definition of Done (per task)
 - Build passes for affected targets.
 - Key tests or smoke commands run successfully.
 - Output artifacts are generated and sanity-checked.
 - Documentation/config updates are included when behavior changes.
-- **`docs/PROGRESS.md` updated** when the task changes milestone status, modules, tests, or known limitations.
+- **`docs/system_design_and_homework_roadmap.md` updated** when the task changes milestone status, modules, tests, or known limitations.

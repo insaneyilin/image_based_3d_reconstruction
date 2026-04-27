@@ -34,6 +34,3 @@ codes/*_two_view.png
 codes/match_*.png
 codes/build/out/
 codes/**/dense/
-
-# Keep reference repo out of main repo tracking
-ImageBasedModellingEdu/

@@ -21,9 +21,13 @@ TEST(NormalizePoints2d, MeanDistanceScaling) {
   ASSERT_EQ(pts_n.rows(), 3);
   ASSERT_EQ(pts_n.cols(), 4);
   Eigen::RowVector2d mean(0.0, 0.0);
+  double mean_dist = 0.0;
   for (int i = 0; i < pts_n.cols(); ++i) {
     mean += pts_n.col(i).head<2>().transpose();
+    mean_dist += pts_n.col(i).head<2>().norm();
   }
   mean /= static_cast<double>(pts_n.cols());
+  mean_dist /= static_cast<double>(pts_n.cols());
   EXPECT_NEAR(mean.norm(), 0.0, 1e-9);
+  EXPECT_NEAR(mean_dist, std::sqrt(2.0), 1e-9);
 }

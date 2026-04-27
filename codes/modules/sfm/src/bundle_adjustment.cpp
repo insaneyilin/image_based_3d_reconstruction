@@ -349,7 +349,8 @@ BundleAdjustmentTwoViewStats RunBundleAdjustmentNViewJoint(
         continue;
       }
       Eigen::Matrix<double, 3, 6> dXc_dcam;
-      dXc_dcam.block<3, 3>(0, 0) = -ibmr::math::SkewSymmetric(Xc);
+      const Eigen::Vector3d RXw = cam_state.R_world_to_cam * Xw;
+      dXc_dcam.block<3, 3>(0, 0) = -ibmr::math::SkewSymmetric(RXw);
       dXc_dcam.block<3, 3>(0, 3) = Eigen::Matrix3d::Identity();
       const Eigen::Matrix<double, 2, 6> Jc = j_pi * dXc_dcam;
       U[static_cast<size_t>(cidx)] += Jc.transpose() * Jc;

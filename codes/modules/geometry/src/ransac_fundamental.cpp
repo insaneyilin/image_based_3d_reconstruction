@@ -27,7 +27,11 @@ RansacFundamentalResult RansacFundamental(const Eigen::MatrixXd& pts,
   Eigen::Matrix3d best_f = Eigen::Matrix3d::Zero();
   std::vector<int> best_inliers;
 
-  for (int it = 0; it < max_iterations; ++it) {
+  constexpr double kConfidence = 0.999;
+  constexpr int kMinSample = 8;
+  int adaptive_max = max_iterations;
+
+  for (int it = 0; it < adaptive_max; ++it) {
     std::set<int> chosen;
     while (chosen.size() < 8) {
       chosen.insert(dist(rng));
@@ -53,12 +57,23 @@ RansacFundamentalResult RansacFundamental(const Eigen::MatrixXd& pts,
       best_inlier_count = static_cast<int>(inliers.size());
       best_f = f_est;
       best_inliers = std::move(inliers);
+
+      const double w = static_cast<double>(best_inlier_count) / n;
+      if (w > 0.0) {
+        const double p_all_inliers = std::pow(w, kMinSample);
+        if (p_all_inliers > 0.0 && p_all_inliers < 1.0) {
+          const int k = static_cast<int>(
+              std::ceil(std::log(1.0 - kConfidence) /
+                        std::log(1.0 - p_all_inliers)));
+          adaptive_max = std::min(max_iterations, std::max(it + 1, k));
+        }
+      }
     }
   }
 
   out.f = best_f;
   out.inlier_indices = std::move(best_inliers);
-  out.iterations_used = max_iterations;
+  out.iterations_used = std::min(adaptive_max, max_iterations);
   return out;
 }
 

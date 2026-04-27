@@ -251,6 +251,83 @@ TEST(BundleAdjustment, NViewPointsLowersRmsOnThreeCameras) {
   EXPECT_LE(r1, r0);
 }
 
+TEST(BundleAdjustment, JointNViewConvergesWithLargeTranslation) {
+  ibmr::geometry::CameraIntrinsics cam;
+  cam.k << 800.0, 0.0, 320.0, 0.0, 800.0, 240.0, 0.0, 0.0, 1.0;
+
+  std::mt19937_64 rng(707);
+  std::vector<Eigen::Matrix3d> R_gt(3, Eigen::Matrix3d::Identity());
+  std::vector<Eigen::Vector3d> t_gt(3, Eigen::Vector3d::Zero());
+  R_gt[1] = RandomRotation(&rng);
+  t_gt[1] = Eigen::Vector3d(2.0, -1.5, 0.8);
+  R_gt[2] = RandomRotation(&rng);
+  t_gt[2] = Eigen::Vector3d(-1.0, 3.0, 1.2);
+
+  std::uniform_real_distribution<double> ux(-1.0, 1.0);
+  std::uniform_real_distribution<double> uy(-1.0, 1.0);
+  std::uniform_real_distribution<double> uz(8.0, 15.0);
+  std::normal_distribution<double> noise(0.0, 0.5);
+
+  constexpr int npt = 30;
+  std::vector<Eigen::Vector3d> X_gt(static_cast<size_t>(npt));
+  for (int i = 0; i < npt; ++i) {
+    X_gt[static_cast<size_t>(i)] = Eigen::Vector3d(ux(rng), uy(rng), uz(rng));
+  }
+  bool ok = true;
+  for (const auto& X : X_gt) {
+    for (int v = 0; v < 3; ++v) {
+      if ((R_gt[v] * X + t_gt[v])(2) <= 0.5) {
+        ok = false;
+      }
+    }
+  }
+  ASSERT_TRUE(ok);
+
+  std::vector<ibmr::sfm::Observation2D> obs;
+  for (int i = 0; i < npt; ++i) {
+    for (int v = 0; v < 3; ++v) {
+      const Eigen::Vector3d Xc = R_gt[v] * X_gt[i] + t_gt[v];
+      Eigen::Vector2d uv = (cam.k * Xc).head<2>() / (cam.k * Xc)(2);
+      uv += Eigen::Vector2d(noise(rng), noise(rng));
+      obs.push_back(ibmr::sfm::Observation2D{v, i, uv});
+    }
+  }
+
+  std::vector<ibmr::sfm::CameraState> cams(3);
+  for (int v = 0; v < 3; ++v) {
+    cams[v].R_world_to_cam = R_gt[v];
+    cams[v].t_world_to_cam = t_gt[v];
+    cams[v].fixed = false;
+  }
+  std::vector<Eigen::Vector3d> X_init = X_gt;
+  for (int v = 1; v < 3; ++v) {
+    Eigen::Vector3d axis(0.01, -0.005, 0.008);
+    double a = axis.norm();
+    Eigen::Matrix3d dR = Eigen::Matrix3d::Identity();
+    if (a > 1e-12) {
+      Eigen::Matrix3d W;
+      W << 0, -axis(2)/a, axis(1)/a, axis(2)/a, 0, -axis(0)/a, -axis(1)/a, axis(0)/a, 0;
+      dR = Eigen::Matrix3d::Identity() + std::sin(a) * W + (1.0 - std::cos(a)) * W * W;
+    }
+    cams[v].R_world_to_cam = dR * cams[v].R_world_to_cam;
+    cams[v].t_world_to_cam += Eigen::Vector3d(0.05, -0.03, 0.04);
+  }
+  for (auto& X : X_init) {
+    X += Eigen::Vector3d(0.04, -0.03, 0.02);
+  }
+
+  ibmr::sfm::JointBaOptions opt;
+  opt.max_iterations = 40;
+  opt.lambda = 1e-4;
+  opt.fix_first_camera = true;
+  opt.fix_second_camera = false;
+  const auto stats = ibmr::sfm::RunBundleAdjustmentNViewJoint(
+      cam, obs, npt, opt, &cams, &X_init);
+  EXPECT_GT(stats.iterations, 0);
+  EXPECT_LT(stats.final_rms, stats.initial_rms);
+  EXPECT_LT(stats.final_rms, 1.5);
+}
+
 TEST(BundleAdjustment, JointNViewLowersRmsWithPoseAndPointPerturbation) {
   ibmr::geometry::CameraIntrinsics cam;
   cam.k << 800.0, 0.0, 320.0, 0.0, 800.0, 240.0, 0.0, 0.0, 1.0;

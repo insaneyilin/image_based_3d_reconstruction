@@ -117,6 +117,15 @@ bool LoadConfig(const std::string& path, Hw4Config* cfg) {
   cfg->depth.min_ncc_score = j.value("min_ncc_score", cfg->depth.min_ncc_score);
   cfg->depth.min_consistent_sources =
       j.value("min_consistent_sources", cfg->depth.min_consistent_sources);
+  cfg->depth.pm_iterations = j.value("pm_iterations", cfg->depth.pm_iterations);
+  cfg->depth.pm_num_random_init_samples =
+      j.value("pm_num_random_init_samples", cfg->depth.pm_num_random_init_samples);
+  cfg->depth.pm_perturbation_decay =
+      j.value("pm_perturbation_decay", cfg->depth.pm_perturbation_decay);
+  cfg->depth.pm_initial_perturbation_ratio =
+      j.value("pm_initial_perturbation_ratio", cfg->depth.pm_initial_perturbation_ratio);
+  cfg->depth.pm_random_seed =
+      j.value("pm_random_seed", static_cast<int64_t>(cfg->depth.pm_random_seed));
 
   cfg->fusion.min_confidence =
       j.value("fusion_min_confidence", cfg->fusion.min_confidence);

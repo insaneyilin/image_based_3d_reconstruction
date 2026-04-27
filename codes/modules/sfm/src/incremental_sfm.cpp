@@ -55,6 +55,43 @@ bool TriangulateBetweenViews(const ibmr::geometry::CameraIntrinsics& cam,
   return ibmr::geometry::DehomogenizeWorldPoint(xh, Xw);
 }
 
+double ReprojectionErrorPx(const ibmr::geometry::CameraIntrinsics& cam,
+                           const Eigen::Matrix3d& R, const Eigen::Vector3d& t,
+                           const Eigen::Vector3d& Xw,
+                           const Eigen::Vector2d& uv_obs) {
+  const Eigen::Vector3d Xc = R * Xw + t;
+  if (Xc(2) <= 0.0) {
+    return std::numeric_limits<double>::max();
+  }
+  const Eigen::Vector3d proj = cam.k * Xc;
+  return (Eigen::Vector2d(proj(0) / proj(2), proj(1) / proj(2)) - uv_obs).norm();
+}
+
+double MaxReprojError(const Track& track, const std::vector<char>& registered,
+                      const ibmr::geometry::CameraIntrinsics& cam,
+                      const std::vector<Eigen::Matrix3d>& R_all,
+                      const std::vector<Eigen::Vector3d>& t_all,
+                      const Eigen::Vector3d& Xw) {
+  double worst = 0.0;
+  for (const auto& o : track.observations) {
+    if (o.view_id < 0 || o.view_id >= static_cast<int>(registered.size())) {
+      continue;
+    }
+    if (!registered[static_cast<size_t>(o.view_id)]) {
+      continue;
+    }
+    const double e = ReprojectionErrorPx(
+        cam, R_all[static_cast<size_t>(o.view_id)],
+        t_all[static_cast<size_t>(o.view_id)], Xw, o.uv);
+    if (e > worst) {
+      worst = e;
+    }
+  }
+  return worst;
+}
+
+constexpr double kMaxTriangReprojPx = 4.0;
+
 double MedianDisparityForPair(const std::vector<Track>& tracks, int va, int vb) {
   std::vector<double> disp;
   disp.reserve(tracks.size());
@@ -249,6 +286,75 @@ int CountPnpCorrespondences(const std::vector<Track>& tracks, int view,
   return n;
 }
 
+bool TryTriangulateTrack(size_t ti, const Track& track,
+                         const std::vector<char>& registered,
+                         const std::vector<Eigen::Matrix3d>& R_all,
+                         const std::vector<Eigen::Vector3d>& t_all,
+                         const ibmr::geometry::CameraIntrinsics& cam,
+                         Eigen::Vector3d* out_X) {
+  struct ViewObs {
+    int view_id;
+    Eigen::Vector2d uv;
+    Eigen::Vector3d center;
+  };
+  std::vector<ViewObs> views;
+  for (const auto& o : track.observations) {
+    if (o.view_id < 0 || o.view_id >= static_cast<int>(registered.size())) {
+      continue;
+    }
+    if (!registered[static_cast<size_t>(o.view_id)]) {
+      continue;
+    }
+    ViewObs vo;
+    vo.view_id = o.view_id;
+    vo.uv = o.uv;
+    vo.center = -R_all[static_cast<size_t>(o.view_id)].transpose() *
+                t_all[static_cast<size_t>(o.view_id)];
+    views.push_back(vo);
+  }
+  if (views.size() < 2) {
+    return false;
+  }
+
+  // Sort pairs by baseline (descending), try until one succeeds reproj check.
+  struct Cand {
+    int a, b;
+    double baseline;
+  };
+  std::vector<Cand> cands;
+  cands.reserve(views.size() * (views.size() - 1) / 2);
+  for (size_t a = 0; a < views.size(); ++a) {
+    for (size_t b = a + 1; b < views.size(); ++b) {
+      Cand c;
+      c.a = static_cast<int>(a);
+      c.b = static_cast<int>(b);
+      c.baseline = (views[a].center - views[b].center).norm();
+      cands.push_back(c);
+    }
+  }
+  std::sort(cands.begin(), cands.end(),
+            [](const Cand& x, const Cand& y) { return x.baseline > y.baseline; });
+
+  for (const auto& c : cands) {
+    const auto& va = views[static_cast<size_t>(c.a)];
+    const auto& vb = views[static_cast<size_t>(c.b)];
+    Eigen::Vector3d X;
+    if (!TriangulateBetweenViews(
+            cam, R_all[static_cast<size_t>(va.view_id)],
+            t_all[static_cast<size_t>(va.view_id)],
+            R_all[static_cast<size_t>(vb.view_id)],
+            t_all[static_cast<size_t>(vb.view_id)], va.uv, vb.uv, &X)) {
+      continue;
+    }
+    const double err = MaxReprojError(track, registered, cam, R_all, t_all, X);
+    if (err <= kMaxTriangReprojPx) {
+      *out_X = X;
+      return true;
+    }
+  }
+  return false;
+}
+
 void TriangulateNewPointsForView(const std::vector<Track>& tracks, int new_view,
                                  const std::vector<char>& registered,
                                  const std::vector<Eigen::Matrix3d>& R_all,
@@ -260,33 +366,52 @@ void TriangulateNewPointsForView(const std::vector<Track>& tracks, int new_view,
     if ((*has_point)[ti]) {
       continue;
     }
-    Eigen::Vector2d un;
-    if (!GetUvForView(tracks[ti], new_view, &un)) {
+    if (!GetUvForView(tracks[ti], new_view, nullptr)) {
       continue;
     }
-    for (const auto& o : tracks[ti].observations) {
-      const int other = o.view_id;
-      if (other == new_view || other < 0 ||
-          other >= static_cast<int>(registered.size())) {
-        continue;
-      }
-      if (!registered[static_cast<size_t>(other)]) {
-        continue;
-      }
-      Eigen::Vector2d uo;
-      if (!GetUvForView(tracks[ti], other, &uo)) {
-        continue;
-      }
-      Eigen::Vector3d X;
-      const Eigen::Matrix3d Rn = R_all[static_cast<size_t>(new_view)];
-      const Eigen::Vector3d tn = t_all[static_cast<size_t>(new_view)];
-      const Eigen::Matrix3d Ro = R_all[static_cast<size_t>(other)];
-      const Eigen::Vector3d to = t_all[static_cast<size_t>(other)];
-      if (TriangulateBetweenViews(cam, Ro, to, Rn, tn, uo, un, &X)) {
-        (*Xw)[ti] = X;
-        (*has_point)[ti] = 1;
-        break;
-      }
+    Eigen::Vector3d X;
+    if (TryTriangulateTrack(ti, tracks[ti], registered, R_all, t_all, cam, &X)) {
+      (*Xw)[ti] = X;
+      (*has_point)[ti] = 1;
+    }
+  }
+}
+
+void RetriangulateAll(const std::vector<Track>& tracks,
+                      const std::vector<char>& registered,
+                      const std::vector<Eigen::Matrix3d>& R_all,
+                      const std::vector<Eigen::Vector3d>& t_all,
+                      const ibmr::geometry::CameraIntrinsics& cam,
+                      std::vector<Eigen::Vector3d>* Xw,
+                      std::vector<char>* has_point) {
+  for (size_t ti = 0; ti < tracks.size(); ++ti) {
+    if ((*has_point)[ti]) {
+      continue;
+    }
+    Eigen::Vector3d X;
+    if (TryTriangulateTrack(ti, tracks[ti], registered, R_all, t_all, cam, &X)) {
+      (*Xw)[ti] = X;
+      (*has_point)[ti] = 1;
+    }
+  }
+}
+
+void FilterOutlierPoints(const std::vector<Track>& tracks,
+                         const std::vector<char>& registered,
+                         const ibmr::geometry::CameraIntrinsics& cam,
+                         const std::vector<Eigen::Matrix3d>& R_all,
+                         const std::vector<Eigen::Vector3d>& t_all,
+                         std::vector<Eigen::Vector3d>* Xw,
+                         std::vector<char>* has_point,
+                         double max_reproj_px) {
+  for (size_t ti = 0; ti < tracks.size(); ++ti) {
+    if (!(*has_point)[ti]) {
+      continue;
+    }
+    const double err =
+        MaxReprojError(tracks[ti], registered, cam, R_all, t_all, (*Xw)[ti]);
+    if (err > max_reproj_px) {
+      (*has_point)[ti] = 0;
     }
   }
 }
@@ -406,6 +531,9 @@ bool RunIncrementalSfM(const std::vector<Track>& tracks, const int num_views,
     }
     result->bundle_adjustment_iterations += stats.iterations;
     result->final_rms_reprojection_px = stats.final_rms;
+    FilterOutlierPoints(tracks, registered, cam, R_all, t_all, &Xw, &has_point,
+                        kMaxTriangReprojPx);
+    RetriangulateAll(tracks, registered, R_all, t_all, cam, &Xw, &has_point);
   };
 
   run_ba();

@@ -28,29 +28,15 @@ Eigen::Vector3d PixelToWorld(const MvsView& view, int x, int y, double depth) {
   return CameraCenter(view) + depth * ray.normalized();
 }
 
-double SampleDepthBilinear(const DepthMap& dm, double x, double y) {
-  const int x0 = static_cast<int>(std::floor(x));
-  const int y0 = static_cast<int>(std::floor(y));
-  const int x1 = x0 + 1;
-  const int y1 = y0 + 1;
-  if (!InImage(x0, y0, dm.width, dm.height) || !InImage(x1, y1, dm.width, dm.height)) {
+double SampleDepthNearest(const DepthMap& dm, double x, double y) {
+  const int xi = static_cast<int>(std::round(x));
+  const int yi = static_cast<int>(std::round(y));
+  if (!InImage(xi, yi, dm.width, dm.height)) {
     return std::numeric_limits<double>::quiet_NaN();
   }
-  const auto depth_at = [&](int xx, int yy) {
-    return static_cast<double>(
-        dm.depth[static_cast<size_t>(yy * dm.width + xx)]);
-  };
-  const double d00 = depth_at(x0, y0);
-  const double d10 = depth_at(x1, y0);
-  const double d01 = depth_at(x0, y1);
-  const double d11 = depth_at(x1, y1);
-  if (d00 <= 0.0 || d10 <= 0.0 || d01 <= 0.0 || d11 <= 0.0) {
-    return std::numeric_limits<double>::quiet_NaN();
-  }
-  const double dx = x - static_cast<double>(x0);
-  const double dy = y - static_cast<double>(y0);
-  return (1.0 - dx) * (1.0 - dy) * d00 + dx * (1.0 - dy) * d10 +
-         (1.0 - dx) * dy * d01 + dx * dy * d11;
+  const double d =
+      static_cast<double>(dm.depth[static_cast<size_t>(yi * dm.width + xi)]);
+  return d > 0.0 ? d : std::numeric_limits<double>::quiet_NaN();
 }
 
 }  // namespace
@@ -74,7 +60,31 @@ bool FuseDepthMaps(const std::vector<MvsView>& views,
     return false;
   }
 
-  const int pixel_step = std::max(1, options.pixel_step);
+  // Compute robust depth range across all depth maps for outlier rejection.
+  std::vector<float> all_valid_depths;
+  for (const auto& dm : depth_maps) {
+    for (float d : dm.depth) {
+      if (d > 0.0F) {
+        all_valid_depths.push_back(d);
+      }
+    }
+  }
+  float depth_clip_max = std::numeric_limits<float>::max();
+  if (all_valid_depths.size() > 10) {
+    const size_t p75_idx = all_valid_depths.size() * 3 / 4;
+    const size_t p25_idx = all_valid_depths.size() / 4;
+    std::nth_element(all_valid_depths.begin(),
+                     all_valid_depths.begin() + static_cast<long>(p75_idx),
+                     all_valid_depths.end());
+    const float p75 = all_valid_depths[p75_idx];
+    std::nth_element(all_valid_depths.begin(),
+                     all_valid_depths.begin() + static_cast<long>(p25_idx),
+                     all_valid_depths.end());
+    const float p25 = all_valid_depths[p25_idx];
+    const float iqr = p75 - p25;
+    depth_clip_max = p75 + 3.0F * std::max(iqr, 0.1F * p75);
+  }
+
   for (size_t vid = 0; vid < views.size(); ++vid) {
     io::Image image;
     if (!io::LoadImage(views[vid].image_path, &image)) {
@@ -84,20 +94,23 @@ bool FuseDepthMaps(const std::vector<MvsView>& views,
     if (dm.width != image.width || dm.height != image.height) {
       continue;
     }
-    for (int y = 0; y < dm.height; y += pixel_step) {
-      for (int x = 0; x < dm.width; x += pixel_step) {
+    for (int y = 0; y < dm.height; ++y) {
+      for (int x = 0; x < dm.width; ++x) {
         const size_t idx = static_cast<size_t>(y * dm.width + x);
         const float depth = dm.depth[idx];
         const float conf = dm.confidence[idx];
-        if (depth <= 0.0F || conf < options.min_confidence) {
+        if (depth <= 0.0F || conf < options.min_confidence ||
+            depth > depth_clip_max) {
           continue;
         }
         const Eigen::Vector3d world = PixelToWorld(views[vid], x, y, depth);
         int support = 0;
+
         for (size_t sid = 0; sid < views.size(); ++sid) {
           if (sid == vid) {
             continue;
           }
+          // Forward: project ref 3D point to source view.
           const Eigen::Vector3d src_cam =
               views[sid].r_world_to_cam * world + views[sid].t_world_to_cam;
           if (src_cam(2) <= 1e-8) {
@@ -111,19 +124,48 @@ bool FuseDepthMaps(const std::vector<MvsView>& views,
               v >= static_cast<double>(depth_maps[sid].height - 1)) {
             continue;
           }
-          const double sampled_depth = SampleDepthBilinear(depth_maps[sid], u, v);
+
+          // Read source depth at projected location.
+          const double sampled_depth =
+              SampleDepthNearest(depth_maps[sid], u, v);
           if (!std::isfinite(sampled_depth)) {
             continue;
           }
-          const double depth_abs_err = std::abs(sampled_depth - src_cam(2));
+
+          // Depth consistency: compare ray-distance.
+          const double geometric_depth = src_cam.norm();
+          const double depth_abs_err =
+              std::abs(sampled_depth - geometric_depth);
           const double depth_allowed =
               options.max_depth_error_abs +
-              options.max_depth_error_ratio * std::max(1.0, src_cam(2));
+              options.max_depth_error_ratio * std::max(1.0, geometric_depth);
           if (depth_abs_err > depth_allowed) {
             continue;
           }
+
+          // Bidirectional reprojection: unproject source pixel back to 3D,
+          // then project to reference view and check pixel error.
+          const int su = static_cast<int>(std::round(u));
+          const int sv = static_cast<int>(std::round(v));
+          const Eigen::Vector3d world_src =
+              PixelToWorld(views[sid], su, sv, sampled_depth);
+          const Eigen::Vector3d ref_cam =
+              views[vid].r_world_to_cam * world_src + views[vid].t_world_to_cam;
+          if (ref_cam(2) <= 1e-8) {
+            continue;
+          }
+          const Eigen::Vector3d ref_uv_h = views[vid].k * ref_cam;
+          const double rx = ref_uv_h(0) / ref_uv_h(2);
+          const double ry = ref_uv_h(1) / ref_uv_h(2);
+          const double reproj_err =
+              std::sqrt((rx - x) * (rx - x) + (ry - y) * (ry - y));
+          if (reproj_err > options.max_reprojection_error_px) {
+            continue;
+          }
+
           ++support;
         }
+
         if (support < options.min_consistent_views) {
           continue;
         }
@@ -135,10 +177,10 @@ bool FuseDepthMaps(const std::vector<MvsView>& views,
           p.g = image.data[static_cast<size_t>(base + 1)];
           p.b = image.data[static_cast<size_t>(base + 2)];
         } else if (image.channels == 1) {
-          const std::uint8_t v = image.data[static_cast<size_t>(base)];
-          p.r = v;
-          p.g = v;
-          p.b = v;
+          const std::uint8_t gray = image.data[static_cast<size_t>(base)];
+          p.r = gray;
+          p.g = gray;
+          p.b = gray;
         }
         fused_points->push_back(p);
       }

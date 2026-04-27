@@ -4,7 +4,7 @@ Course materials and documentation live at the repository root (`docs/`,
 `lectures/`, `overview.md`). **All buildable C++ code, CMake, configs, and
 dataset notes** live under [`codes/`](codes/).
 
-**Current implementation status:** [`docs/PROGRESS.md`](docs/PROGRESS.md) (read this when continuing work on the codebase).
+**System design & homework roadmap:** [`docs/system_design_and_homework_roadmap.md`](docs/system_design_and_homework_roadmap.md).
 
 ## Third-party code (git submodules)
 
@@ -42,11 +42,10 @@ From the **`codes/`** directory (or any cwd — default config uses the absolute
 
 ```bash
 ./build/demo_hw1 fundamental --config configs/hw1_ransac.json \
-  ../ImageBasedModellingEdu/examples/task1/correspondences.txt
+  <path-to-correspondences.txt>
 ```
 
-See [`docs/system_design_and_homework_roadmap.md`](docs/system_design_and_homework_roadmap.md) and
-[`docs/hw1/week1_2_setup_and_hw1.md`](docs/hw1/week1_2_setup_and_hw1.md).
+See [`docs/system_design_and_homework_roadmap.md`](docs/system_design_and_homework_roadmap.md).
 
 ## HW3 real-data pipeline
 
@@ -73,7 +72,7 @@ Stage outputs are written to:
 - `codes/build/out/<run-name>/tracks`
 - `codes/build/out/<run-name>/sparse`
 
-See [`docs/hw3/week5_7_hw3_real_data.md`](docs/hw3/week5_7_hw3_real_data.md).
+See [`docs/system_design_and_homework_roadmap.md`](docs/system_design_and_homework_roadmap.md).
 
 ## Formatting
 

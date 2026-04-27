@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -20,7 +21,7 @@ struct MvsView {
 
 struct DepthEstimationOptions {
   int max_neighbors = 4;
-  int patch_radius = 2;
+  int patch_radius = 3;
   int pixel_step = 2;
   int depth_samples = 64;
   // If min_depth <= 0 or max_depth <= min_depth, range is auto-estimated.
@@ -30,8 +31,14 @@ struct DepthEstimationOptions {
   double auto_max_depth_ceiling = 200.0;
   double auto_min_disparity_px = 1.5;
   double auto_max_disparity_px = -1.0;
-  double min_ncc_score = 0.2;
+  double min_ncc_score = 0.3;
   int min_consistent_sources = 1;
+
+  int pm_iterations = 3;
+  int pm_num_random_init_samples = 5;
+  double pm_perturbation_decay = 0.5;
+  double pm_initial_perturbation_ratio = 0.5;
+  std::uint64_t pm_random_seed = 42;
 };
 
 struct DepthMap {

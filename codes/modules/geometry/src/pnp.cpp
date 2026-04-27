@@ -171,7 +171,10 @@ PnpRansacResult RansacPnpDlt(const std::vector<Eigen::Vector3d>& world_points,
   w_sub.reserve(k_sample);
   p_sub.reserve(k_sample);
 
-  for (int it = 0; it < max_iterations; ++it) {
+  constexpr double kConfidence = 0.999;
+  int adaptive_max = max_iterations;
+
+  for (int it = 0; it < adaptive_max; ++it) {
     for (int j = 0; j < k_sample; ++j) {
       sample[j] = dist(rng);
     }
@@ -212,6 +215,17 @@ PnpRansacResult RansacPnpDlt(const std::vector<Eigen::Vector3d>& world_points,
       best_r = r_hyp;
       best_t = t_hyp;
       best_inliers = std::move(inliers);
+
+      const double w = static_cast<double>(best_inliers.size()) / n;
+      if (w > 0.0) {
+        const double p_all_inliers = std::pow(w, k_sample);
+        if (p_all_inliers > 0.0 && p_all_inliers < 1.0) {
+          const int k = static_cast<int>(
+              std::ceil(std::log(1.0 - kConfidence) /
+                        std::log(1.0 - p_all_inliers)));
+          adaptive_max = std::min(max_iterations, std::max(it + 1, k));
+        }
+      }
     }
     out.iterations_used = it + 1;
   }
